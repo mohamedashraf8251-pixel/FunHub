@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1020">
+<title>اضرب الخلد — ألعابي</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/games.css">
+<style>
+  .board.wam{grid-template-columns:repeat(3,1fr);gap:10px;width:100%;max-width:380px}
+  .wam .cell{aspect-ratio:1;font-size:clamp(30px,10vw,44px);background:radial-gradient(circle at 50% 120%,#1c3b2e,#141a2e);
+    border:1px solid #2c3557;border-radius:50%;cursor:pointer;overflow:hidden}
+  .wam .cell .m{transform:translateY(120%);transition:transform .12s ease;line-height:1}
+  .wam .cell.up .m{transform:translateY(0)}
+  .wam .cell.hit{background:radial-gradient(circle at 50% 120%,#4a2a2a,#1a1020)}
+  .bar{height:8px;border-radius:99px;background:#1b2138;border:1px solid var(--line);overflow:hidden;margin-top:12px}
+  .bar > i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#22d3ee,#7c5cff);transition:width .2s linear}
+</style>
+</head>
+<body>
+<header class="game-header">
+  <div class="wrap">
+    <a class="back" href="../index.html">→ الرئيسية</a>
+    <h1>اضرب الخلد</h1>
+    <span class="hint">دوس على الخلد اللي بيطلع</span>
+  </div>
+</header>
+<main class="game-main">
+  <div class="panel">
+    <div class="row between">
+      <div class="stat">النقاط <b id="score">0</b></div>
+      <div class="stat">الأفضل <b id="best">0</b></div>
+      <div class="stat">الوقت <b id="time">30</b></div>
+      <button class="btn ghost sm" id="restart">ابدأ</button>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="board wam" id="board"></div>
+    <p class="msg" id="msg">دوس ابدأ وخلّي عينك على الخلد</p>
+  </div>
+</main>
+<div class="overlay" id="overlay">
+  <div class="dialog">
+    <div class="big">⏰</div>
+    <h2>خلص الوقت</h2>
+    <p id="ovText"></p>
+    <div class="row"><button class="btn" id="again">العب تاني</button></div>
+  </div>
+</div>
+<script src="../js/util.js"></script>
+<script>
+(function(){
+  const boardEl = G.$('#board'), msgEl = G.$('#msg'), overlay = G.$('#overlay');
+  const scoreEl = G.$('#score'), timeEl = G.$('#time'), barEl = G.$('#bar');
+  let score, running, left, holes, upIdx, tickId, popId, speed;
+  bestElInit();
+  function bestElInit(){ G.$('#best').textContent = G.store.get('wam.best', 0); }
+
+  const state = { get score(){ return score; }, get running(){ return running; },
+                  get left(){ return left; }, get upIdx(){ return upIdx; } };
+  window.gameState = state;
+
+  holes = [];
+  for (let i = 0; i < 9; i++){
+    const b = document.createElement('button');
+    b.className = 'cell'; b.type = 'button'; b.dataset.i = i;
+    b.setAttribute('aria-label', 'جورة ' + (i + 1));
+    const m = document.createElement('span'); m.className = 'm'; m.textContent = '🐹';
+    b.appendChild(m);
+    b.addEventListener('click', () => whack(i));
+    boardEl.appendChild(b); holes.push(b);
+  }
+  function start(){
+    score = 0; running = true; left = 30; upIdx = -1; speed = 850;
+    scoreEl.textContent = '0'; timeEl.textContent = '30'; barEl.style.width = '100%';
+    overlay.classList.remove('show'); msgEl.textContent = 'يلا! 🐹'; msgEl.className = 'msg ok';
+    holes.forEach(h => h.classList.remove('up', 'hit'));
+    clearInterval(tickId); clearTimeout(popId);
+    tickId = setInterval(() => {
+      left--; timeEl.textContent = Math.max(0, left);
+      barEl.style.width = Math.max(0, (left / 30) * 100) + '%';
+      if (left <= 0) end();
+    }, 1000);
+    pop();
+  }
+  function pop(){
+    if (!running) return;
+    if (upIdx >= 0) holes[upIdx].classList.remove('up', 'hit');
+    let n;
+    do { n = Math.floor(G.rand() * 9); } while (n === upIdx);
+    upIdx = n; holes[n].classList.add('up');
+    const life = Math.max(420, speed - score * 12);
+    popId = setTimeout(() => {
+      if (!running) return;
+      holes[n].classList.remove('up');
+      upIdx = -1;
+      popId = setTimeout(pop, 140);
+    }, life);
+  }
+  function whack(i){
+    if (!running || i !== upIdx) return;
+    score++; scoreEl.textContent = score;
+    holes[i].classList.add('hit');
+    setTimeout(() => holes[i].classList.remove('up', 'hit'), 120);
+    upIdx = -1;
+    clearTimeout(popId);
+    popId = setTimeout(pop, 120);
+  }
+  function end(){
+    running = false; clearInterval(tickId); clearTimeout(popId);
+    if (upIdx >= 0) holes[upIdx].classList.remove('up');
+    const isBest = G.best('wam.best', score);
+    G.$('#best').textContent = G.store.get('wam.best', 0);
+    G.$('#ovText').textContent = 'جبت ' + score + ' نقطة' + (isBest ? ' — أحسن نتيجة ليك!' : '');
+    overlay.classList.add('show');
+    msgEl.textContent = 'خلص الوقت'; msgEl.className = 'msg warn';
+  }
+  G.$('#restart').addEventListener('click', start);
+  G.$('#again').addEventListener('click', start);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1020">
+<title>تذكّر التسلسل — ألعابي</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/games.css">
+<style>
+  .board.simon{grid-template-columns:repeat(2,1fr);gap:12px;width:100%;max-width:340px;margin-top:16px}
+  .simon .pad{aspect-ratio:1;border-radius:20px;border:1px solid #2c3557;cursor:pointer;
+    transition:filter .1s ease,transform .1s ease,box-shadow .1s ease;opacity:.55}
+  .simon .pad:active{transform:scale(.97)}
+  .simon .pad.lit{opacity:1;filter:brightness(1.7);box-shadow:0 0 26px currentColor;transform:scale(1.02)}
+  .simon .pad[data-k="0"]{background:#22c55e;color:#22c55e}
+  .simon .pad[data-k="1"]{background:#ef4444;color:#ef4444}
+  .simon .pad[data-k="2"]{background:#3b82f6;color:#3b82f6}
+  .simon .pad[data-k="3"]{background:#eab308;color:#eab308}
+  .simon .pad.dis{pointer-events:none}
+</style>
+</head>
+<body>
+<header class="game-header">
+  <div class="wrap">
+    <a class="back" href="../index.html">→ الرئيسية</a>
+    <h1>تذكّر التسلسل</h1>
+    <span class="hint">شوف التسلسل وكرّره بنفس الترتيب</span>
+  </div>
+</header>
+<main class="game-main">
+  <div class="panel">
+    <div class="row between">
+      <div class="stat">المستوى <b id="level">0</b></div>
+      <div class="stat">الأطول <b id="best">0</b></div>
+      <button class="btn ghost sm" id="restart">لعبة جديدة</button>
+    </div>
+    <div class="board simon" id="board"></div>
+    <p class="msg" id="msg">دوس ابدأ عشان نشوف التسلسل</p>
+    <div class="toolbar"><button class="btn" id="startBtn">ابدأ</button></div>
+  </div>
+</main>
+<div class="overlay" id="overlay">
+  <div class="dialog">
+    <div class="big">😅</div>
+    <h2>غلطت</h2>
+    <p id="ovText"></p>
+    <div class="row"><button class="btn" id="again">العب تاني</button></div>
+  </div>
+</div>
+<script src="../js/util.js"></script>
+<script>
+(function(){
+  const boardEl = G.$('#board'), msgEl = G.$('#msg'), overlay = G.$('#overlay');
+  const levelEl = G.$('#level'), bestEl = G.$('#best');
+  let seq, step, playing, accepting, level;
+  bestEl.textContent = G.store.get('simon.best', 0);
+
+  const state = { get seq(){ return seq; }, get step(){ return step; },
+                  get accepting(){ return accepting; }, get level(){ return level; } };
+  window.gameState = state;
+
+  const pads = [];
+  for (let k = 0; k < 4; k++){
+    const b = document.createElement('button');
+    b.className = 'pad'; b.dataset.k = k; b.type = 'button';
+    b.setAttribute('aria-label', 'لوحة ' + (k + 1));
+    b.addEventListener('click', () => tap(k));
+    boardEl.appendChild(b); pads.push(b);
+  }
+  const tone = (k) => {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
+      window.__ac = window.__ac || new Ctx();
+      const ac = window.__ac;
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = [392, 523, 659, 784][k];
+      o.type = 'sine'; g.gain.value = 0.06;
+      o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime + 0.18);
+    } catch (e) {}
+  };
+  function flash(k, ms){
+    pads[k].classList.add('lit'); tone(k);
+    return new Promise(res => setTimeout(() => { pads[k].classList.remove('lit'); res(); }, ms || 380));
+  }
+  function wait(ms){ return new Promise(res => setTimeout(res, ms)); }
+
+  async function nextRound(){
+    level++; levelEl.textContent = level;
+    seq.push(Math.floor(G.rand() * 4));
+    accepting = false; playing = true;
+    pads.forEach(p => p.classList.add('dis'));
+    msgEl.textContent = 'بص كويس...'; msgEl.className = 'msg';
+    await wait(520);
+    for (const k of seq){ await flash(k, 400); await wait(140); }
+    playing = false;
+    pads.forEach(p => p.classList.remove('dis'));
+    accepting = true; step = 0;
+    msgEl.textContent = 'دورك — كرّر التسلسل'; msgEl.className = 'msg ok';
+  }
+  function tap(k){
+    if (!accepting) return;
+    flash(k, 220);
+    if (seq[step] !== k) return lose();
+    step++;
+    if (step === seq.length){
+      accepting = false;
+      msgEl.textContent = 'صح! ✅'; msgEl.className = 'msg ok';
+      setTimeout(nextRound, 700);
+    }
+  }
+  function lose(){
+    accepting = false;
+    if (G.best('simon.best', level - 1)) bestEl.textContent = level - 1;
+    G.$('#ovText').textContent = 'وصلت للمستوى ' + (level - 1) + ' — أطول نتيجة ' + G.store.get('simon.best', 0);
+    overlay.classList.add('show'); msgEl.textContent = 'غلطت 😅'; msgEl.className = 'msg bad';
+  }
+  function start(){
+    seq = []; step = 0; level = 0; accepting = false; playing = false;
+    levelEl.textContent = '0'; overlay.classList.remove('show');
+    pads.forEach(p => p.classList.remove('dis'));
+    msgEl.textContent = 'استعد...'; msgEl.className = 'msg';
+    setTimeout(nextRound, 400);
+  }
+  G.$('#startBtn').addEventListener('click', start);
+  G.$('#restart').addEventListener('click', start);
+  G.$('#again').addEventListener('click', start);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1020">
+<title>2048 — ألعابي</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/games.css">
+<style>
+  .board.b2048{
+    grid-template-columns:repeat(4,1fr);gap:10px;width:100%;max-width:400px;
+    background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:10px;touch-action:none;
+  }
+  .b2048 .cell{aspect-ratio:1;font-size:clamp(20px,6.5vw,30px);border-radius:12px;background:#151a30;color:#eef1fb;
+    transition:background .12s ease,color .12s ease,transform .12s ease}
+  .b2048 .cell.pop{animation:pop .16s ease}
+  @keyframes pop{0%{transform:scale(.7)}100%{transform:scale(1)}}
+  .v2{background:#2b3358!important}.v4{background:#333e6b!important}
+  .v8{background:#3f5aa6!important}.v16{background:#4a6fd4!important}
+  .v32{background:#5b8cff!important}.v64{background:#7c5cff!important;color:#fff!important}
+  .v128{background:#22d3ee!important;color:#062a33!important}
+  .v256{background:#34d399!important;color:#052e22!important}
+  .v512{background:#fbbf24!important;color:#3a2a00!important}
+  .v1024{background:#f97316!important;color:#2b1000!important}
+  .v2048{background:linear-gradient(135deg,#f43f5e,#fbbf24)!important;color:#fff!important}
+  .big-v{font-size:clamp(15px,4.6vw,21px)!important}
+</style>
+</head>
+<body>
+<header class="game-header">
+  <div class="wrap">
+    <a class="back" href="../index.html">→ الرئيسية</a>
+    <h1>2048</h1>
+    <span class="hint">الأسهم أو WASD، وعلى الموبايل اسحب</span>
+  </div>
+</header>
+<main class="game-main">
+  <div class="panel">
+    <div class="row between">
+      <div class="stat">النقاط <b id="score">0</b></div>
+      <div class="stat">الأفضل <b id="best">0</b></div>
+      <button class="btn ghost sm" id="restart">لعبة جديدة</button>
+    </div>
+    <div class="board b2048" id="board"></div>
+    <p class="msg" id="msg">اجمع الأرقام لحد 2048</p>
+  </div>
+</main>
+<div class="overlay" id="overlay">
+  <div class="dialog">
+    <div class="big" id="ovIcon">🎉</div>
+    <h2 id="ovTitle">مبروك!</h2>
+    <p id="ovText"></p>
+    <div class="row">
+      <button class="btn" id="again">لعبة جديدة</button>
+      <button class="btn ghost" id="keep" style="display:none">كمّل</button>
+    </div>
+  </div>
+</div>
+<script src="../js/util.js"></script>
+<script>
+(function(){
+  const boardEl = G.$('#board'), msgEl = G.$('#msg'), overlay = G.$('#overlay');
+  const scoreEl = G.$('#score'), bestEl = G.$('#best');
+  let grid, score, over, won, keepGoing;
+
+  bestEl.textContent = G.store.get('2048.best', 0);
+  const state = { get grid(){ return grid; }, get score(){ return score; },
+                  get over(){ return over; }, get won(){ return won; } };
+  window.gameState = state;
+
+  const cells = [];
+  for (let i = 0; i < 16; i++){
+    const d = document.createElement('div');
+    d.className = 'cell'; boardEl.appendChild(d); cells.push(d);
+  }
+
+  function start(){
+    grid = Array.from({length: 4}, () => [0, 0, 0, 0]);
+    score = 0; over = false; won = false; keepGoing = false;
+    scoreEl.textContent = '0'; msgEl.textContent = 'اجمع الأرقام لحد 2048'; msgEl.className = 'msg';
+    overlay.classList.remove('show');
+    addTile(); addTile(); render();
+  }
+  function empties(){
+    const r = [];
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if (!grid[y][x]) r.push([y, x]);
+    return r;
+  }
+  function addTile(){
+    const e = empties(); if (!e.length) return;
+    const [y, x] = e[Math.floor(G.rand() * e.length)];
+    grid[y][x] = G.rand() < 0.9 ? 2 : 4;
+  }
+  function render(pop){
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++){
+      const v = grid[y][x], c = cells[y * 4 + x];
+      c.textContent = v || '';
+      c.className = 'cell' + (v ? ' v' + v : '') + (v >= 1024 ? ' big-v' : '') + (pop && pop.has(y * 4 + x) ? ' pop' : '');
+    }
+  }
+  function slide(line){ // line: مصفوفة من الشمال (بداية الحركة)
+    const arr = line.filter(v => v);
+    const out = []; let gained = 0; const mergedAt = [];
+    for (let i = 0; i < arr.length; i++){
+      if (i < arr.length - 1 && arr[i] === arr[i + 1]){ out.push(arr[i] * 2); gained += arr[i] * 2; mergedAt.push(out.length - 1); i++; }
+      else out.push(arr[i]);
+    }
+    while (out.length < 4) out.push(0);
+    return { out, gained, mergedAt };
+  }
+  function move(dir){ // 0=شمال 1=يمين 2=فوق 3=تحت
+    if (over) return false;
+    let moved = false, gained = 0;
+    const pop = new Set();
+    for (let i = 0; i < 4; i++){
+      let line, idx;
+      if (dir === 0){ line = grid[i].slice(); }
+      else if (dir === 1){ line = grid[i].slice().reverse(); }
+      else if (dir === 2){ line = [grid[0][i], grid[1][i], grid[2][i], grid[3][i]]; }
+      else { line = [grid[3][i], grid[2][i], grid[1][i], grid[0][i]]; }
+      const r = slide(line); gained += r.gained;
+      let res = r.out;
+      if (dir === 1) res = res.slice().reverse();
+      if (dir === 2){ for (let y = 0; y < 4; y++){ if (grid[y][i] !== res[y]) moved = true; grid[y][i] = res[y]; } }
+      else if (dir === 3){ const rr = res.slice().reverse(); for (let y = 0; y < 4; y++){ if (grid[y][i] !== rr[y]) moved = true; grid[y][i] = rr[y]; } }
+      else { for (let x = 0; x < 4; x++){ if (grid[i][x] !== res[x]) moved = true; grid[i][x] = res[x]; } }
+      // تحديد الخلايا اللي اتعملها دمج للأنيميشن
+      r.mergedAt.forEach(k => {
+        if (dir === 0) pop.add(i * 4 + k);
+        else if (dir === 1) pop.add(i * 4 + (3 - k));
+        else if (dir === 2) pop.add(k * 4 + i);
+        else pop.add((3 - k) * 4 + i);
+      });
+    }
+    if (!moved) return false;
+    score += gained; scoreEl.textContent = score;
+    if (G.best('2048.best', score)) bestEl.textContent = score;
+    addTile(); render(pop);
+    checkState();
+    return true;
+  }
+  function checkState(){
+    if (!won && grid.some(r => r.some(v => v >= 2048))){
+      won = true; over = true;
+      G.$('#ovIcon').textContent = '🏆'; G.$('#ovTitle').textContent = 'وصلت 2048!';
+      G.$('#ovText').textContent = 'نقاطك ' + score + '. تقدر تكمّل لو عايز.';
+      G.$('#keep').style.display = 'inline-block';
+      overlay.classList.add('show'); msgEl.textContent = 'كسبت! 🏆'; msgEl.className = 'msg ok';
+      return;
+    }
+    if (!canMove()){
+      over = true;
+      G.$('#ovIcon').textContent = '😅'; G.$('#ovTitle').textContent = 'مفيش حركة';
+      G.$('#ovText').textContent = 'نقاطك ' + score + ' — أحسن نتيجة ' + G.store.get('2048.best', 0);
+      G.$('#keep').style.display = 'none';
+      overlay.classList.add('show'); msgEl.textContent = 'خلصت اللعبة'; msgEl.className = 'msg bad';
+    }
+  }
+  function canMove(){
+    if (empties().length) return true;
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++){
+      const v = grid[y][x];
+      if (x < 3 && grid[y][x + 1] === v) return true;
+      if (y < 3 && grid[y + 1][x] === v) return true;
+    }
+    return false;
+  }
+
+  const KEYMAP = { ArrowUp: 2, ArrowDown: 3, ArrowLeft: 0, ArrowRight: 1,
+                   w: 2, s: 3, a: 0, d: 1, W: 2, S: 3, A: 0, D: 1 };
+  document.addEventListener('keydown', (e) => {
+    const d = KEYMAP[e.key];
+    if (d !== undefined){ e.preventDefault(); move(d); }
+  });
+  G.swipe(boardEl, (d) => move({ up: 2, down: 3, left: 0, right: 1 }[d]));
+  G.$('#restart').addEventListener('click', start);
+  G.$('#again').addEventListener('click', start);
+  G.$('#keep').addEventListener('click', () => { over = false; overlay.classList.remove('show'); msgEl.textContent = 'كمّل بقي'; msgEl.className = 'msg'; });
+  start();
+})();
+</script>
+</body>
+</html>

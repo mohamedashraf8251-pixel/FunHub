@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1020">
+<title>اختبار السرعة — ألعابي</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/games.css">
+<style>
+  .pad{
+    margin-top:14px;border-radius:20px;border:1px solid var(--line);
+    min-height:min(58vh,340px);display:grid;place-items:center;text-align:center;
+    cursor:pointer;user-select:none;transition:background .12s ease;padding:20px;
+    background:linear-gradient(160deg,#2a1f3d,#1b2138);
+  }
+  .pad.wait{background:linear-gradient(160deg,#4a2230,#2a1620)}
+  .pad.go{background:linear-gradient(160deg,#12805c,#0f5c46)}
+  .pad.early{background:linear-gradient(160deg,#5a2540,#33172a)}
+  .pad h2{font-size:clamp(20px,5vw,30px);font-weight:800}
+  .pad p{color:#d7dcf5;font-size:14px;margin-top:6px;opacity:.9}
+  .times{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--muted)}
+  .times span{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:4px 10px}
+</style>
+</head>
+<body>
+<header class="game-header">
+  <div class="wrap">
+    <a class="back" href="../index.html">→ الرئيسية</a>
+    <h1>اختبار السرعة</h1>
+    <span class="hint">استنى اللون يبقى أخضر وبعدها دوس</span>
+  </div>
+</header>
+<main class="game-main">
+  <div class="panel">
+    <div class="row between">
+      <div class="stat">أسرع رد <b id="best">—</b></div>
+      <div class="stat">الجولة <b id="round">0</b> / 5</div>
+      <button class="btn ghost sm" id="restart">من الأول</button>
+    </div>
+    <div class="pad" id="pad">
+      <div>
+        <h2 id="big">دوس تبدأ</h2>
+        <p id="sub">هتلاقي المربع بقى أحمر، استنى يبقى أخضر</p>
+      </div>
+    </div>
+    <div class="times" id="times"></div>
+    <p class="msg" id="msg"></p>
+  </div>
+</main>
+<script src="../js/util.js"></script>
+<script>
+(function(){
+  const pad = G.$('#pad'), big = G.$('#big'), sub = G.$('#sub'), msgEl = G.$('#msg');
+  const bestEl = G.$('#best'), roundEl = G.$('#round'), timesEl = G.$('#times');
+  let phase = 'idle', t0 = 0, timer = null, round = 0, results = [];
+  const best0 = G.store.get('reaction.best', null);
+  bestEl.textContent = best0 ? best0 + ' مللي' : '—';
+
+  const state = { get phase(){ return phase; }, get results(){ return results; }, get round(){ return round; } };
+  window.gameState = state;
+
+  function setPhase(p, title, text){
+    phase = p; pad.className = 'pad ' + (p === 'wait' ? 'wait' : p === 'go' ? 'go' : p === 'early' ? 'early' : '');
+    big.textContent = title; sub.textContent = text;
+  }
+  function nextRound(){
+    if (round >= 5) return finish();
+    round++; roundEl.textContent = round;
+    setPhase('wait', 'استنى...', 'لسه، ما تدوسش');
+    msgEl.textContent = ''; msgEl.className = 'msg';
+    const delay = 1200 + G.rand() * 2600;
+    timer = setTimeout(() => {
+      setPhase('go', 'دوس!', 'بأسرع ما تقدر');
+      t0 = performance.now();
+    }, delay);
+  }
+  function finish(){
+    const valid = results.filter(r => r > 0);
+    const avg = Math.round(valid.reduce((a, b) => a + b, 0) / valid.length);
+    setPhase('done', 'خلصت', 'متوسطك ' + avg + ' مللي في ' + valid.length + ' جولات');
+    msgEl.textContent = 'دوس تاني تبدأ من جديد'; msgEl.className = 'msg';
+    phase = 'done';
+  }
+  pad.addEventListener('click', () => {
+    if (phase === 'idle' || phase === 'done' || phase === 'early'){
+      round = 0; results = []; timesEl.innerHTML = ''; roundEl.textContent = '0';
+      nextRound(); return;
+    }
+    if (phase === 'wait'){
+      clearTimeout(timer);
+      setPhase('early', 'بدري!', 'استنى اللون يبقى أخضر الأول');
+      results.push(0);
+      timesEl.innerHTML = results.map(r => r ? '<span>' + r + ' مللي</span>' : '<span>بدري</span>').join('');
+      setTimeout(() => { if (phase === 'early') nextRound(); }, 900);
+      return;
+    }
+    if (phase === 'go'){
+      const ms = Math.round(performance.now() - t0);
+      results.push(ms);
+      if (G.best('reaction.best', ms, true)) bestEl.textContent = ms + ' مللي';
+      timesEl.innerHTML = results.map(r => r ? '<span>' + r + ' مللي</span>' : '<span>بدري</span>').join('');
+      setPhase('wait', 'تمام: ' + ms + ' مللي', 'استعد للجولة الجاية');
+      timer = setTimeout(nextRound, 800);
+    }
+  });
+  G.$('#restart').addEventListener('click', () => {
+    clearTimeout(timer); round = 0; results = []; timesEl.innerHTML = '';
+    roundEl.textContent = '0'; setPhase('idle', 'دوس تبدأ', 'هتلاقي المربع بقى أحمر، استنى يبقى أخضر');
+    msgEl.textContent = ''; msgEl.className = 'msg';
+  });
+})();
+</script>
+</body>
+</html>

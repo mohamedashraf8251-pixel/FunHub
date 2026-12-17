@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1020">
+<title>إكس أو — ألعابي</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/games.css">
+<style>
+  .board.ttt{grid-template-columns:repeat(3,1fr);width:100%;max-width:330px;gap:10px}
+  .ttt .cell{aspect-ratio:1;font-size:clamp(38px,13vw,60px);background:linear-gradient(160deg,#252e50,#1b2138)}
+  .ttt .cell.x{color:#7dd3fc} .ttt .cell.o{color:#fca5a5}
+  .ttt .cell.win{background:linear-gradient(160deg,#1f4d3d,#1b3a30);border-color:#34d399}
+  .ttt .cell:disabled{cursor:default}
+  .seg{display:inline-flex;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+  .seg button{font:inherit;font-size:13px;font-weight:700;background:transparent;color:var(--muted);border:0;padding:6px 14px;border-radius:9px;cursor:pointer}
+  .seg button.on{background:linear-gradient(135deg,var(--a1),#5b8cff);color:#fff}
+</style>
+</head>
+<body>
+<header class="game-header">
+  <div class="wrap">
+    <a class="back" href="../index.html">→ الرئيسية</a>
+    <h1>إكس أو</h1>
+    <span class="hint">إنت X والكمبيوتر O</span>
+  </div>
+</header>
+<main class="game-main">
+  <div class="panel">
+    <div class="row between">
+      <div class="stat">إنت <b id="sx">0</b></div>
+      <div class="stat">تعادل <b id="sd">0</b></div>
+      <div class="stat">الكمبيوتر <b id="so">0</b></div>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:12px">
+      <div class="seg" id="levels">
+        <button data-l="easy">سهل</button>
+        <button data-l="medium" class="on">متوسط</button>
+        <button data-l="hard">صعب</button>
+      </div>
+    </div>
+    <div class="board ttt" id="board"></div>
+    <p class="msg" id="msg">دورك — دوس على أي مربع</p>
+    <div class="toolbar"><button class="btn ghost sm" id="restart">لعبة جديدة</button></div>
+  </div>
+</main>
+<script src="../js/util.js"></script>
+<script>
+(function(){
+  const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const boardEl = G.$('#board'), msgEl = G.$('#msg');
+  let board, over, level = 'medium', turn;
+  let score = G.store.get('ttt.score', { x: 0, o: 0, d: 0 });
+
+  function drawScore(){
+    G.$('#sx').textContent = score.x; G.$('#so').textContent = score.o; G.$('#sd').textContent = score.d;
+  }
+  function start(){
+    board = Array(9).fill(''); over = false; turn = 'X';
+    boardEl.innerHTML = '';
+    for (let i = 0; i < 9; i++){
+      const c = document.createElement('button');
+      c.className = 'cell'; c.type = 'button'; c.dataset.i = i;
+      c.setAttribute('aria-label', 'مربع ' + (i + 1));
+      c.addEventListener('click', () => human(i));
+      boardEl.appendChild(c);
+    }
+    msgEl.textContent = 'دورك — دوس على أي مربع'; msgEl.className = 'msg';
+  }
+  function cells(){ return Array.prototype.slice.call(boardEl.children); }
+  function render(){
+    cells().forEach((c, i) => {
+      c.textContent = board[i];
+      c.className = 'cell' + (board[i] === 'X' ? ' x' : board[i] === 'O' ? ' o' : '');
+    });
+  }
+  function winner(b){
+    for (const w of WINS){
+      if (b[w[0]] && b[w[0]] === b[w[1]] && b[w[0]] === b[w[2]]) return { p: b[w[0]], line: w };
+    }
+    return b.every(v => v) ? { p: 'D', line: [] } : null;
+  }
+  function finish(res){
+    over = true;
+    if (res.p === 'X'){ score.x++; msgEl.textContent = 'كسبت! 🎉'; msgEl.className = 'msg ok'; }
+    else if (res.p === 'O'){ score.o++; msgEl.textContent = 'الكمبيوتر كسب 😅'; msgEl.className = 'msg bad'; }
+    else { score.d++; msgEl.textContent = 'تعادل'; msgEl.className = 'msg warn'; }
+    G.store.set('ttt.score', score); drawScore();
+    if (res.line.length){
+      const cs = cells();
+      res.line.forEach(i => cs[i].classList.add('win'));
+    }
+  }
+  function human(i){
+    if (over || board[i] || turn !== 'X') return;
+    board[i] = 'X'; render();
+    let res = winner(board);
+    if (res) return finish(res);
+    turn = 'O';
+    msgEl.textContent = 'الكمبيوتر بيفكر...'; msgEl.className = 'msg';
+    setTimeout(() => {
+      const mv = aiMove();
+      board[mv] = 'O'; render();
+      res = winner(board);
+      if (res) return finish(res);
+      turn = 'X'; msgEl.textContent = 'دورك'; msgEl.className = 'msg';
+    }, 260);
+  }
+  function empty(b){ const r = []; for (let i = 0; i < 9; i++) if (!b[i]) r.push(i); return r; }
+  function aiMove(){
+    const free = empty(board);
+    // سهل: عشوائي غالباً
+    if (level === 'easy') {
+      if (Math.random() < 0.75) return G.pick(free);
+    }
+    // متوسط: بيحاول يكسب أو يمنعك، وبعدها عشوائي
+    if (level === 'medium' && Math.random() < 0.55) {
+      const t = tactical(board); if (t !== null) return t;
+      return G.pick(free);
+    }
+    // صعب: minimax كامل
+    return bestMove(board);
+  }
+  function tactical(b){
+    for (const p of ['O', 'X']){
+      for (const w of WINS){
+        const vals = w.map(i => b[i]);
+        const mine = vals.filter(v => v === p).length;
+        const emp = w.filter(i => !b[i]);
+        if (mine === 2 && emp.length === 1) return emp[0];
+      }
+    }
+    if (!b[4]) return 4;
+    return null;
+  }
+  function bestMove(b){
+    let bestScore = -Infinity, move = null;
+    for (const i of empty(b)){
+      b[i] = 'O';
+      const s = minimax(b, 0, false);
+      b[i] = '';
+      if (s > bestScore){ bestScore = s; move = i; }
+    }
+    return move;
+  }
+  function minimax(b, depth, maxing){
+    const r = winner(b);
+    if (r){ if (r.p === 'O') return 10 - depth; if (r.p === 'X') return depth - 10; return 0; }
+    if (maxing){
+      let best = -Infinity;
+      for (const i of empty(b)){ b[i] = 'O'; best = Math.max(best, minimax(b, depth + 1, false)); b[i] = ''; }
+      return best;
+    }
+    let best = Infinity;
+    for (const i of empty(b)){ b[i] = 'X'; best = Math.min(best, minimax(b, depth + 1, true)); b[i] = ''; }
+    return best;
+  }
+
+  G.$('#restart').addEventListener('click', start);
+  G.$$('#levels button').forEach(b => b.addEventListener('click', () => {
+    level = b.dataset.l;
+    G.$$('#levels button').forEach(x => x.classList.toggle('on', x === b));
+    start();
+  }));
+  drawScore(); start();
+})();
+</script>
+</body>
+</html>

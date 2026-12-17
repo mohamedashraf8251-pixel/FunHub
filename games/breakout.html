@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1020">
+<title>بريك أوت — ألعابي</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/games.css">
+<style>
+  .stage{display:grid;place-items:center;margin-top:12px}
+  #cv{width:100%;max-width:460px;height:auto;aspect-ratio:4/5;border-radius:16px;background:#0a0d1a;
+      border:1px solid var(--line);touch-action:none;display:block}
+</style>
+</head>
+<body>
+<header class="game-header">
+  <div class="wrap">
+    <a class="back" href="../index.html">→ الرئيسية</a>
+    <h1>بريك أوت</h1>
+    <span class="hint">حرّك بإصبعك أو بالماوس أو بالأسهم</span>
+  </div>
+</header>
+<main class="game-main">
+  <div class="panel">
+    <div class="row between">
+      <div class="stat">النقاط <b id="score">0</b></div>
+      <div class="stat">المحاولات <b id="lives">3</b></div>
+      <div class="stat">الطوب <b id="bricks">35</b></div>
+      <button class="btn ghost sm" id="restart">لعبة جديدة</button>
+    </div>
+    <div class="stage"><canvas id="cv" width="360" height="450" aria-label="ملعب بريك أوت"></canvas></div>
+    <p class="msg" id="msg">حرّك المضرب وخلّي الكرة في اللعب</p>
+  </div>
+</main>
+<div class="overlay" id="overlay">
+  <div class="dialog">
+    <div class="big" id="ovIcon">🏆</div>
+    <h2 id="ovTitle">مبروك</h2>
+    <p id="ovText"></p>
+    <div class="row"><button class="btn" id="again">العب تاني</button></div>
+  </div>
+</div>
+<script src="../js/util.js"></script>
+<script>
+(function(){
+  const cv = G.$('#cv'), ctx = cv.getContext('2d'), overlay = G.$('#overlay');
+  const W = cv.width, H = cv.height;
+  const scoreEl = G.$('#score'), livesEl = G.$('#lives'), bricksEl = G.$('#bricks'), msgEl = G.$('#msg');
+  const COLS = 7, ROWS = 5, PAD = 4, TOP = 46;
+  const BW = (W - PAD * (COLS + 1)) / COLS, BH = 18;
+  let paddle, ball, bricks, score, lives, running, won, raf, keys = {};
+
+  const state = { get ball(){ return ball; }, get paddle(){ return paddle; }, get score(){ return score; },
+                  get lives(){ return lives; }, get bricks(){ return bricks.filter(b => b.alive).length; },
+                  get running(){ return running; } };
+  window.gameState = state;
+
+  function resetBall(){
+    ball = { x: W / 2, y: H - 70, r: 7, vx: 0, vy: 0, speed: 4.2, launched: false };
+  }
+  function start(){
+    paddle = { w: 86, h: 12, x: (W - 86) / 2, y: H - 30 };
+    bricks = [];
+    const colors = ['#f87171', '#fbbf24', '#34d399', '#22d3ee', '#a78bfa'];
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++)
+      bricks.push({ x: PAD + c * (BW + PAD), y: TOP + r * (BH + PAD), w: BW, h: BH, alive: true, color: colors[r], pts: (ROWS - r) * 10 });
+    score = 0; lives = 3; running = true; won = false;
+    scoreEl.textContent = '0'; livesEl.textContent = '3'; bricksEl.textContent = bricks.length;
+    msgEl.textContent = 'دوس في أي حتة أو اسحب لتحريك المضرب'; msgEl.className = 'msg';
+    overlay.classList.remove('show');
+    resetBall(); draw();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+  }
+  function launch(){
+    if (ball.launched) return;
+    ball.launched = true;
+    const a = (-60 + G.rand() * 120) * Math.PI / 180;
+    ball.vx = Math.sin(a) * ball.speed; ball.vy = -Math.abs(Math.cos(a) * ball.speed);
+    msgEl.textContent = '';
+  }
+  function draw(){
+    ctx.clearRect(0, 0, W, H);
+    // طوب
+    bricks.forEach(b => {
+      if (!b.alive) return;
+      ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 5) : ctx.rect(b.x, b.y, b.w, b.h);
+      ctx.fill();
+    });
+    // مضرب
+    const g = ctx.createLinearGradient(paddle.x, 0, paddle.x + paddle.w, 0);
+    g.addColorStop(0, '#7c5cff'); g.addColorStop(1, '#22d3ee');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(paddle.x, paddle.y, paddle.w, paddle.h, 6) : ctx.rect(paddle.x, paddle.y, paddle.w, paddle.h);
+    ctx.fill();
+    // كرة
+    ctx.fillStyle = '#eef1fb';
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, 7); ctx.fill();
+    if (!ball.launched){
+      ctx.fillStyle = 'rgba(238,241,251,.55)'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('دوس عشان تطلق الكرة', W / 2, H / 2);
+    }
+  }
+  function loop(){
+    if (!running) return;
+    if (ball.launched){
+      ball.x += ball.vx; ball.y += ball.vy;
+      if (ball.x < ball.r){ ball.x = ball.r; ball.vx *= -1; }
+      if (ball.x > W - ball.r){ ball.x = W - ball.r; ball.vx *= -1; }
+      if (ball.y < ball.r){ ball.y = ball.r; ball.vy *= -1; }
+      // المضرب
+      if (ball.vy > 0 && ball.y + ball.r >= paddle.y && ball.y - ball.r <= paddle.y + paddle.h &&
+          ball.x >= paddle.x - 4 && ball.x <= paddle.x + paddle.w + 4){
+        ball.y = paddle.y - ball.r;
+        const hit = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+        const ang = hit * (Math.PI / 3);
+        const sp = Math.min(8.5, Math.hypot(ball.vx, ball.vy) * 1.02);
+        ball.vx = Math.sin(ang) * sp; ball.vy = -Math.abs(Math.cos(ang) * sp);
+      }
+      // طوب
+      for (const b of bricks){
+        if (!b.alive) continue;
+        if (ball.x + ball.r > b.x && ball.x - ball.r < b.x + b.w && ball.y + ball.r > b.y && ball.y - ball.r < b.y + b.h){
+          b.alive = false; score += b.pts; scoreEl.textContent = score;
+          bricksEl.textContent = bricks.filter(x => x.alive).length;
+          const overlapX = Math.min(ball.x + ball.r - b.x, b.x + b.w - (ball.x - ball.r));
+          const overlapY = Math.min(ball.y + ball.r - b.y, b.y + b.h - (ball.y - ball.r));
+          if (overlapX < overlapY) ball.vx *= -1; else ball.vy *= -1;
+          break;
+        }
+      }
+      if (!bricks.some(b => b.alive)) return end(true);
+      if (ball.y - ball.r > H) return loseLife();
+    } else {
+      ball.x = paddle.x + paddle.w / 2; ball.y = paddle.y - ball.r - 2;
+    }
+    if (keys.left) paddle.x -= 7;
+    if (keys.right) paddle.x += 7;
+    paddle.x = Math.max(0, Math.min(W - paddle.w, paddle.x));
+    draw();
+    raf = requestAnimationFrame(loop);
+  }
+  function loseLife(){
+    lives--; livesEl.textContent = lives;
+    if (lives <= 0) return end(false);
+    msgEl.textContent = 'فقدت محاولة — فاضل ' + lives; msgEl.className = 'msg warn';
+    resetBall();
+  }
+  function end(win){
+    running = false; won = win; cancelAnimationFrame(raf);
+    if (win){
+      G.$('#ovIcon').textContent = '🏆'; G.$('#ovTitle').textContent = 'كسّرت كل الطوب!';
+      G.$('#ovText').textContent = 'نقاطك ' + score;
+      msgEl.textContent = 'كسبت! 🏆'; msgEl.className = 'msg ok';
+    } else {
+      G.$('#ovIcon').textContent = '😅'; G.$('#ovTitle').textContent = 'خلصت المحاولات';
+      G.$('#ovText').textContent = 'نقاطك ' + score + ' — فاضل ' + bricks.filter(b => b.alive).length + ' طوبة';
+      msgEl.textContent = 'خلصت اللعبة'; msgEl.className = 'msg bad';
+    }
+    overlay.classList.add('show');
+  }
+  function movePaddleTo(clientX){
+    const rect = cv.getBoundingClientRect();
+    const x = (clientX - rect.left) / rect.width * W;
+    paddle.x = Math.max(0, Math.min(W - paddle.w, x - paddle.w / 2));
+  }
+  cv.addEventListener('pointermove', (e) => { movePaddleTo(e.clientX); });
+  cv.addEventListener('pointerdown', (e) => { movePaddleTo(e.clientX); launch(); });
+  cv.addEventListener('touchmove', (e) => { if (e.touches[0]) movePaddleTo(e.touches[0].clientX); e.preventDefault(); }, { passive: false });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') keys.left = true;
+    if (e.key === 'ArrowRight') keys.right = true;
+    if (e.key === ' '){ e.preventDefault(); launch(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === ' ') e.preventDefault();
+  });
+  document.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft') keys.left = false;
+    if (e.key === 'ArrowRight') keys.right = false;
+  });
+  G.$('#restart').addEventListener('click', start);
+  G.$('#again').addEventListener('click', start);
+  start();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1020">
+<title>بازل تحريك — ألعابي</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/games.css">
+<style>
+  .board.sl{grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:360px;touch-action:none}
+  .board.sl.four{grid-template-columns:repeat(4,1fr);gap:6px}
+  .sl .cell{aspect-ratio:1;font-size:clamp(24px,8vw,38px);background:linear-gradient(160deg,#2b3560,#212a4a);
+    border:1px solid #3a4675;color:#eef1fb;cursor:pointer}
+  .sl.four .cell{font-size:clamp(18px,5.6vw,26px)}
+  .sl .cell.empty{background:#0e1326;border-color:#1a2138;cursor:default;color:transparent}
+  .sl .cell.ok{border-color:#2f6b53;background:linear-gradient(160deg,#1f4d3d,#1a3a30)}
+  .seg{display:inline-flex;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+  .seg button{font:inherit;font-size:13px;font-weight:700;background:transparent;color:var(--muted);border:0;padding:6px 14px;border-radius:9px;cursor:pointer}
+  .seg button.on{background:linear-gradient(135deg,var(--a1),#5b8cff);color:#fff}
+</style>
+</head>
+<body>
+<header class="game-header">
+  <div class="wrap">
+    <a class="back" href="../index.html">→ الرئيسية</a>
+    <h1>بازل تحريك</h1>
+    <span class="hint">حرّك المربع اللي جنب الفراغ</span>
+  </div>
+</header>
+<main class="game-main">
+  <div class="panel">
+    <div class="row between">
+      <div class="stat">الحركات <b id="moves">0</b></div>
+      <div class="stat">الوقت <b id="time">0:00</b></div>
+      <button class="btn ghost sm" id="restart">خلط جديد</button>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:12px">
+      <div class="seg" id="sizes">
+        <button data-n="3" class="on">3×3</button>
+        <button data-n="4">4×4</button>
+      </div>
+    </div>
+    <div class="board sl" id="board"></div>
+    <p class="msg" id="msg">رتّب الأرقام من 1 لـ 8</p>
+  </div>
+</main>
+<div class="overlay" id="overlay">
+  <div class="dialog">
+    <div class="big">🎉</div>
+    <h2>رتّبتها!</h2>
+    <p id="ovText"></p>
+    <div class="row"><button class="btn" id="again">العب تاني</button></div>
+  </div>
+</div>
+<script src="../js/util.js"></script>
+<script>
+(function(){
+  const boardEl = G.$('#board'), msgEl = G.$('#msg'), overlay = G.$('#overlay');
+  const movesEl = G.$('#moves'), timeEl = G.$('#time');
+  let n = 3, tiles, moves, over, t0, timer, started;
+
+  const state = { get tiles(){ return tiles; }, get n(){ return n; }, get over(){ return over; },
+                  get moves(){ return moves; } };
+  window.gameState = state;
+
+  function solved(){
+    for (let i = 0; i < n * n - 1; i++) if (tiles[i] !== i + 1) return false;
+    return true;
+  }
+  function start(){
+    n = parseInt(boardEl.dataset.n || n, 10) || 3;
+    tiles = Array.from({length: n * n}, (_, i) => (i + 1) % (n * n)); // آخر عنصر = 0 (الفراغ)
+    // خلط بحركات حقيقية لضمان قابلية الحل
+    let blank = n * n - 1;
+    for (let k = 0; k < n * n * 60; k++){
+      const opts = [];
+      const r = Math.floor(blank / n), c = blank % n;
+      if (r > 0) opts.push(blank - n);
+      if (r < n - 1) opts.push(blank + n);
+      if (c > 0) opts.push(blank - 1);
+      if (c < n - 1) opts.push(blank + 1);
+      const t = opts[Math.floor(G.rand() * opts.length)];
+      tiles[blank] = tiles[t]; tiles[t] = 0; blank = t;
+    }
+    if (solved()) return start();
+    moves = 0; over = false; started = false; movesEl.textContent = '0';
+    clearInterval(timer); timer = null; timeEl.textContent = '0:00';
+    msgEl.textContent = 'رتّب الأرقام بالترتيب'; msgEl.className = 'msg';
+    overlay.classList.remove('show');
+    boardEl.className = 'board sl' + (n === 4 ? ' four' : '');
+    boardEl.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
+    boardEl.innerHTML = '';
+    tiles.forEach((v, i) => {
+      const b = document.createElement('button');
+      b.className = 'cell'; b.type = 'button'; b.dataset.i = i;
+      b.textContent = v || '';
+      b.addEventListener('click', () => tap(i));
+      boardEl.appendChild(b);
+    });
+    render();
+  }
+  function render(){
+    Array.prototype.slice.call(boardEl.children).forEach((el, i) => {
+      const v = tiles[i];
+      el.textContent = v || '';
+      let cls = 'cell';
+      if (!v) cls += ' empty';
+      else if (v === i + 1) cls += ' ok';
+      el.className = cls;
+    });
+  }
+  function tap(i){
+    if (over) return;
+    const blank = tiles.indexOf(0);
+    const r1 = Math.floor(i / n), c1 = i % n, r2 = Math.floor(blank / n), c2 = blank % n;
+    const adj = (Math.abs(r1 - r2) + Math.abs(c1 - c2)) === 1;
+    if (!adj) { msgEl.textContent = 'المربع ده مش جنب الفراغ'; msgEl.className = 'msg warn'; return; }
+    if (!started){ started = true; t0 = Date.now(); timer = setInterval(tick, 500); }
+    tiles[blank] = tiles[i]; tiles[i] = 0; moves++;
+    movesEl.textContent = moves; render();
+    msgEl.textContent = 'كمّل'; msgEl.className = 'msg';
+    if (solved()) win();
+  }
+  function tick(){
+    const s = Math.floor((Date.now() - t0) / 1000);
+    timeEl.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  function win(){
+    over = true; clearInterval(timer);
+    const s = Math.floor((Date.now() - t0) / 1000);
+    const isBest = G.best('sliding.best' + n, moves, true);
+    G.$('#ovText').textContent = 'في ' + moves + ' حركة و ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') +
+      (isBest ? ' — أحسن نتيجة ليك!' : '');
+    overlay.classList.add('show'); msgEl.textContent = 'مبروك 🎉'; msgEl.className = 'msg ok';
+  }
+  G.$$('#sizes button').forEach(b => b.addEventListener('click', () => {
+    n = parseInt(b.dataset.n, 10); boardEl.dataset.n = n;
+    G.$$('#sizes button').forEach(x => x.classList.toggle('on', x === b));
+    start();
+  }));
+  G.swipe(boardEl, (d) => {
+    const blank = tiles.indexOf(0);
+    const map = { up: blank + n, down: blank - n, left: blank + 1, right: blank - 1 };
+    const r = Math.floor(blank / n), c = blank % n;
+    if (d === 'up' && r < n - 1) tap(map.up);
+    if (d === 'down' && r > 0) tap(map.down);
+    if (d === 'left' && c > 0) tap(map.left);
+    if (d === 'right' && c < n - 1) tap(map.right);
+  });
+  G.$('#restart').addEventListener('click', start);
+  G.$('#again').addEventListener('click', start);
+  start();
+})();
+</script>
+</body>
+</html>
