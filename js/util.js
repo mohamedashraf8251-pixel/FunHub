@@ -22,7 +22,7 @@
     }
     return a;
   }
-  const pick = (arr) => arr[Math.floor(rand() * arr.length],;
+  const pick = (arr) => arr[Math.floor(rand() * arr.length)];
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.prototype.slice.call((el || document).querySelectorAll(s));
 
