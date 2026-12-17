@@ -1,6 +1,6 @@
-# FunHub 🎮
+# funhup 🎮
 
-FunHub is a browser-based collection of 14 mini-games.
+funhup is a browser-based collection of 14 mini-games.
 
 ## Games
 2048, Breakout, Connect Four, Hangman, Minesweeper, Quiz, Reaction Test, Simon, Sliding Puzzle, Solitaire, Speed Test, Sudoku, Tic Tac Toe, and Whack-a-Mole.
