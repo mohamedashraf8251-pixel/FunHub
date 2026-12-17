@@ -1,0 +1,26 @@
+/* أنماط مشتركة لصفحات الألعاب */
+.board{display:grid;gap:8px;justify-content:center;margin:14px auto}
+.cell{
+  background:var(--card2);border:1px solid var(--line);border-radius:12px;
+  display:grid;place-items:center;cursor:pointer;user-select:none;
+  transition:transform .12s ease,background .15s ease,border-color .15s ease;
+  font-weight:800;
+}
+.cell:hover{border-color:#44538c}
+.cell:active{transform:scale(.96)}
+.cell.sel{border-color:var(--a2);box-shadow:0 0 0 2px rgba(34,211,238,.35) inset}
+.cell.done{opacity:.55;cursor:default;border-color:#2a3352}
+.overlay{
+  position:fixed;inset:0;background:rgba(8,10,20,.72);backdrop-filter:blur(4px);
+  display:none;place-items:center;z-index:50;padding:20px;
+}
+.overlay.show{display:grid}
+.dialog{
+  background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);
+  border-radius:20px;padding:24px;max-width:340px;width:100%;text-align:center;box-shadow:var(--shadow);
+}
+.dialog .big{font-size:40px;line-height:1}
+.dialog h2{font-size:22px;margin:10px 0 4px}
+.dialog p{color:var(--muted);font-size:14px;margin-bottom:16px}
+.dialog .row{justify-content:center}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin-top:14px}

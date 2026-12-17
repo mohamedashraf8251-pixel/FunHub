@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1020">
+<title>المشنوق — ألعابي</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/games.css">
+<style>
+  .word{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:18px 0;direction:rtl}
+  .word .l{min-width:26px;border-bottom:3px solid #3d4a78;font-size:clamp(20px,6vw,28px);
+    font-weight:800;text-align:center;padding:2px 2px 4px;color:#eef1fb}
+  .word .l.sp{border-bottom-color:transparent;min-width:12px}
+  .word .l.miss{color:#f87171}
+  .kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;max-width:440px;margin:0 auto}
+  @media(min-width:520px){.kb{grid-template-columns:repeat(9,1fr)}}
+  .kb button{font:inherit;font-size:17px;font-weight:700;padding:10px 0;border-radius:10px;
+    background:var(--card2);border:1px solid var(--line);color:var(--txt);cursor:pointer}
+  .kb button:active{background:#2f3a60}
+  .kb button.hit{background:#1f4d3d;border-color:#2f6b53;color:#9ae6c4}
+  .kb button.miss{background:#3a1f2a;border-color:#6b2f45;color:#f0a3b8;opacity:.6}
+  .kb button:disabled{cursor:default}
+  .stage{font-size:clamp(30px,9vw,44px);text-align:center;letter-spacing:6px;min-height:1.3em}
+  .cat{text-align:center;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="game-header">
+  <div class="wrap">
+    <a class="back" href="../index.html">→ الرئيسية</a>
+    <h1>المشنوق</h1>
+    <span class="hint">خمّن الكلمة حرف حرف — عندك 6 غلطات</span>
+  </div>
+</header>
+<main class="game-main">
+  <div class="panel">
+    <div class="row between">
+      <div class="stat">فاضل <b id="lives">6</b></div>
+      <div class="stat">كسبت <b id="won">0</b></div>
+      <button class="btn ghost sm" id="restart">كلمة جديدة</button>
+    </div>
+    <div class="stage" id="stage">🙂</div>
+    <div class="cat" id="cat"></div>
+    <div class="word" id="word"></div>
+    <div class="kb" id="kb"></div>
+    <p class="msg" id="msg">خمّن حرف من الكلمة</p>
+  </div>
+</main>
+<div class="overlay" id="overlay">
+  <div class="dialog">
+    <div class="big" id="ovIcon">🎉</div>
+    <h2 id="ovTitle">كسبت</h2>
+    <p id="ovText"></p>
+    <div class="row"><button class="btn" id="again">كلمة جديدة</button></div>
+  </div>
+</div>
+<script src="../js/util.js"></script>
+<script>
+(function(){
+  const WORDS = [
+    ['القاهرة', 'مدن'], ['الإسكندرية', 'مدن'], ['أسوان', 'مدن'], ['الجيزة', 'مدن'],
+    ['الهرم', 'آثار'], ['معبد', 'آثار'], ['متحف', 'آثار'], ['فرعون', 'تاريخ'],
+    ['نيل', 'طبيعة'], ['صحراء', 'طبيعة'], ['بحر', 'طبيعة'], ['جبل', 'طبيعة'], ['واحة', 'طبيعة'],
+    ['قهوة', 'أكل وشرب'], ['كنافة', 'أكل وشرب'], ['كشري', 'أكل وشرب'], ['فول', 'أكل وشرب'],
+    ['ملوخية', 'أكل وشرب'], ['عصير', 'أكل وشرب'], ['فطير', 'أكل وشرب'],
+    ['مدرسة', 'حياة'], ['كتاب', 'حياة'], ['مكتبة', 'حياة'], ['مستشفى', 'حياة'],
+    ['طائرة', 'مواصلات'], ['قطار', 'مواصلات'], ['سيارة', 'مواصلات'], ['دراجة', 'مواصلات'],
+    ['حاسوب', 'تكنولوجيا'], ['برمجة', 'تكنولوجيا'], ['شبكة', 'تكنولوجيا'], ['هاتف', 'تكنولوجيا'],
+    ['روبوت', 'تكنولوجيا'], ['خوارزمية', 'تكنولوجيا'],
+    ['كرة', 'رياضة'], ['سباحة', 'رياضة'], ['ملاكمة', 'رياضة'], ['ملعب', 'رياضة'],
+    ['شمس', 'فضاء'], ['قمر', 'فضاء'], ['نجوم', 'فضاء'], ['كوكب', 'فضاء'], ['مجرة', 'فضاء']
+  ];
+  const LETTERS = 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'.split('');
+  const NORMAL = { 'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ة': 'ه', 'ى': 'ي', 'ؤ': 'و', 'ئ': 'ي', 'ء': '' };
+  const STAGES = ['🙂', '😮', '😟', '😰', '😥', '😵', '💀'];
+  const wordEl = G.$('#word'), kbEl = G.$('#kb'), msgEl = G.$('#msg'), overlay = G.$('#overlay');
+  const livesEl = G.$('#lives'), stageEl = G.$('#stage'), catEl = G.$('#cat');
+  let word, shown, used, wrong, over, wonCount = G.store.get('hangman.won', 0);
+
+  const state = { get word(){ return word; }, get wrong(){ return wrong; }, get over(){ return over; },
+                  get shown(){ return shown; } };
+  window.gameState = state;
+
+  function norm(ch){ return NORMAL[ch] !== undefined ? NORMAL[ch] : ch; }
+  function start(){
+    const pick = WORDS[Math.floor(G.rand() * WORDS.length)];
+    word = pick[0]; catEl.textContent = 'الفئة: ' + pick[1];
+    shown = word.split('').map(() => false);
+    used = {}; wrong = 0; over = false;
+    livesEl.textContent = '6'; G.$('#won').textContent = wonCount;
+    stageEl.textContent = STAGES[0];
+    msgEl.textContent = 'خمّن حرف من الكلمة'; msgEl.className = 'msg';
+    overlay.classList.remove('show');
+    kbEl.innerHTML = '';
+    LETTERS.forEach(ch => {
+      const b = document.createElement('button');
+      b.textContent = ch; b.dataset.ch = ch; b.type = 'button';
+      b.addEventListener('click', () => guess(ch));
+      kbEl.appendChild(b);
+    });
+    render();
+  }
+  function render(){
+    wordEl.innerHTML = '';
+    word.split('').forEach((ch, i) => {
+      const d = document.createElement('div');
+      if (ch === ' '){ d.className = 'l sp'; wordEl.appendChild(d); return; }
+      d.className = 'l' + (used[norm(ch)] && !shown[i] ? ' miss' : '');
+      d.textContent = shown[i] ? ch : (used[norm(ch)] ? ch : '');
+      wordEl.appendChild(d);
+    });
+    livesEl.textContent = 6 - wrong;
+    stageEl.textContent = STAGES[Math.min(6, wrong)];
+  }
+  function guess(ch){
+    if (over || used[ch]) return;
+    used[ch] = true;
+    const btn = kbEl.querySelector('button[data-ch="' + ch + '"]');
+    let found = false;
+    word.split('').forEach((c, i) => { if (norm(c) === ch){ shown[i] = true; found = true; } });
+    if (btn) btn.classList.add(found ? 'hit' : 'miss');
+    if (!found){
+      wrong++;
+      msgEl.textContent = 'الحرف ده مش موجود — فاضل ' + (6 - wrong); msgEl.className = 'msg warn';
+    } else {
+      msgEl.textContent = 'حرف صح ✅'; msgEl.className = 'msg ok';
+    }
+    render();
+    if (word.split('').every((c, i) => shown[i] || c === ' ')) return end(true);
+    if (wrong >= 6) return end(false);
+  }
+  function end(win){
+    over = true;
+    Array.prototype.slice.call(kbEl.children).forEach(b => b.disabled = true);
+    if (win){
+      wonCount++; G.store.set('hangman.won', wonCount);
+      G.$('#ovIcon').textContent = '🎉'; G.$('#ovTitle').textContent = 'كسبت!';
+      G.$('#ovText').textContent = 'الكلمة كانت: ' + word + ' — كسبت ' + wonCount + ' كلمة';
+      msgEl.textContent = 'كسبت 🎉'; msgEl.className = 'msg ok';
+    } else {
+      G.$('#ovIcon').textContent = '💀'; G.$('#ovTitle').textContent = 'خسرت';
+      G.$('#ovText').textContent = 'الكلمة كانت: ' + word;
+      msgEl.textContent = 'خسرت 💀'; msgEl.className = 'msg bad';
+    }
+    overlay.classList.add('show');
+  }
+  document.addEventListener('keydown', (e) => {
+    const k = e.key;
+    const map = { 'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ة': 'ه', 'ى': 'ي', 'ء': 'ا' };
+    const ch = map[k] || k;
+    if (LETTERS.indexOf(ch) >= 0) guess(ch);
+  });
+  G.$('#restart').addEventListener('click', start);
+  G.$('#again').addEventListener('click', start);
+  start();
+})();
+</script>
+</body>
+</html>

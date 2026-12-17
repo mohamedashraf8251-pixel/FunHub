@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1020">
+<title>كانسة الألغام — ألعابي</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/games.css">
+<style>
+  .board.ms{grid-template-columns:repeat(9,1fr);gap:4px;width:100%;max-width:400px}
+  .ms .cell{aspect-ratio:1;font-size:clamp(12px,3.8vw,17px);border-radius:8px;
+    background:linear-gradient(160deg,#2a3358,#202844);border:1px solid #303a63;color:#dbe2ff}
+  .ms .cell:active{transform:none}
+  .ms .cell.rev{background:#121729;border-color:#1b2138;cursor:default}
+  .ms .cell.flag{background:linear-gradient(160deg,#3b2b52,#2a1f3d);border-color:#4c3a6b}
+  .ms .cell.boom{background:#7f1d1d;border-color:#b91c1c}
+  .ms .n1{color:#7dd3fc}.ms .n2{color:#34d399}.ms .n3{color:#fca5a5}
+  .ms .n4{color:#c4b5fd}.ms .n5{color:#fbbf24}.ms .n6{color:#22d3ee}.ms .n7{color:#f472b6}.ms .n8{color:#e5e7eb}
+  .legend{font-size:12px;color:var(--muted);text-align:center;margin-top:10px}
+</style>
+</head>
+<body>
+<header class="game-header">
+  <div class="wrap">
+    <a class="back" href="../index.html">→ الرئيسية</a>
+    <h1>كانسة الألغام</h1>
+    <span class="hint">دوس لفتح مربع، دوس مطوّل أو كليك يمين للتعليم</span>
+  </div>
+</header>
+<main class="game-main">
+  <div class="panel">
+    <div class="row between">
+      <div class="stat">الألغام <b id="mines">10</b></div>
+      <div class="stat">الوقت <b id="time">0:00</b></div>
+      <div class="stat">الباقي <b id="left">71</b></div>
+      <button class="btn ghost sm" id="restart">لعبة جديدة</button>
+    </div>
+    <div class="board ms" id="board"></div>
+    <p class="msg" id="msg">دوس على أي مربع تبدأ</p>
+    <p class="legend">🔢 الرقم معناه عدد الألغام اللي حواليه</p>
+  </div>
+</main>
+<div class="overlay" id="overlay">
+  <div class="dialog">
+    <div class="big" id="ovIcon">🏆</div>
+    <h2 id="ovTitle">كسبت!</h2>
+    <p id="ovText"></p>
+    <div class="row"><button class="btn" id="again">العب تاني</button></div>
+  </div>
+</div>
+<script src="../js/util.js"></script>
+<script>
+(function(){
+  const SIZE = 9, MINES = 10;
+  const boardEl = G.$('#board'), msgEl = G.$('#msg'), overlay = G.$('#overlay');
+  const timeEl = G.$('#time'), leftEl = G.$('#left');
+  let cells, mines, revealed, flags, over, started, t0, timer, firstClick;
+
+  const state = { get over(){ return over; }, get revealed(){ return revealed; },
+                  get flags(){ return flags; }, get started(){ return started; },
+                  get mines(){ return mines; } };
+  window.gameState = state;
+
+  function start(){
+    cells = []; mines = new Set(); revealed = 0; flags = 0; over = false; started = false; firstClick = true;
+    clearInterval(timer); timer = null; timeEl.textContent = '0:00'; leftEl.textContent = SIZE * SIZE - MINES;
+    overlay.classList.remove('show'); msgEl.textContent = 'دوس على أي مربع تبدأ'; msgEl.className = 'msg';
+    boardEl.innerHTML = '';
+    for (let i = 0; i < SIZE * SIZE; i++){
+      const b = document.createElement('button');
+      b.className = 'cell'; b.type = 'button'; b.dataset.i = i;
+      b.setAttribute('aria-label', 'مربع');
+      b.addEventListener('click', () => reveal(i));
+      b.addEventListener('contextmenu', (e) => { e.preventDefault(); toggleFlag(i); });
+      let lp;
+      b.addEventListener('touchstart', () => { lp = setTimeout(() => { toggleFlag(i); lp = null; }, 450); }, { passive: true });
+      b.addEventListener('touchend', () => { if (lp) clearTimeout(lp); }, { passive: true });
+      b.addEventListener('touchmove', () => { if (lp) clearTimeout(lp); }, { passive: true });
+      boardEl.appendChild(b); cells.push(b);
+    }
+  }
+  function neighbors(i){
+    const r = Math.floor(i / SIZE), c = i % SIZE, out = [];
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++){
+      if (!dr && !dc) continue;
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nc >= 0 && nr < SIZE && nc < SIZE) out.push(nr * SIZE + nc);
+    }
+    return out;
+  }
+  function plant(safe){
+    const banned = new Set([safe].concat(neighbors(safe)));
+    const pool = [];
+    for (let i = 0; i < SIZE * SIZE; i++) if (!banned.has(i)) pool.push(i);
+    const sh = G.shuffle(pool);
+    for (let k = 0; k < MINES; k++) mines.add(sh[k]);
+  }
+  function countAdj(i){ return neighbors(i).filter(n => mines.has(n)).length; }
+  function startTimer(){
+    t0 = Date.now();
+    timer = setInterval(() => {
+      const s = Math.floor((Date.now() - t0) / 1000);
+      timeEl.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }, 500);
+  }
+  function reveal(i){
+    if (over) return;
+    const b = cells[i];
+    if (b.classList.contains('rev') || b.classList.contains('flag')) return;
+    if (firstClick){ plant(i); firstClick = false; started = true; startTimer(); msgEl.textContent = 'كمّل، خد بالك من الألغام'; msgEl.className = 'msg'; }
+    if (mines.has(i)) return boom(i);
+    // فتح متسلسل
+    const stack = [i];
+    while (stack.length){
+      const cur = stack.pop();
+      const cb = cells[cur];
+      if (cb.classList.contains('rev') || cb.classList.contains('flag')) continue;
+      cb.classList.add('rev'); revealed++;
+      const n = countAdj(cur);
+      if (n) { cb.textContent = n; cb.classList.add('n' + n); }
+      else neighbors(cur).forEach(x => { if (!cells[x].classList.contains('rev')) stack.push(x); });
+    }
+    leftEl.textContent = Math.max(0, SIZE * SIZE - MINES - revealed);
+    if (revealed === SIZE * SIZE - MINES) win();
+  }
+  function toggleFlag(i){
+    if (over) return;
+    const b = cells[i];
+    if (b.classList.contains('rev')) return;
+    if (b.classList.contains('flag')){ b.classList.remove('flag'); b.textContent = ''; flags--; }
+    else { if (flags >= MINES) return; b.classList.add('flag'); b.textContent = '🚩'; flags++; }
+  }
+  function boom(i){
+    over = true; clearInterval(timer);
+    cells[i].classList.add('boom'); cells[i].textContent = '💥';
+    mines.forEach(m => { if (!cells[m].classList.contains('flag')){ cells[m].classList.add('rev'); cells[m].textContent = '💣'; } });
+    G.$('#ovIcon').textContent = '💥'; G.$('#ovTitle').textContent = 'دست على لغم';
+    G.$('#ovText').textContent = 'جرّب تاني — أول دوسة دايمًا آمنة.';
+    overlay.classList.add('show'); msgEl.textContent = 'خسرت 💥'; msgEl.className = 'msg bad';
+  }
+  function win(){
+    over = true; clearInterval(timer);
+    const s = Math.floor((Date.now() - t0) / 1000);
+    G.best('ms.best', s, true);
+    mines.forEach(m => { if (!cells[m].classList.contains('rev')) cells[m].textContent = '🚩'; });
+    G.$('#ovIcon').textContent = '🏆'; G.$('#ovTitle').textContent = 'كسبت!';
+    G.$('#ovText').textContent = 'خلصتها في ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    overlay.classList.add('show'); msgEl.textContent = 'كسبت 🏆'; msgEl.className = 'msg ok';
+  }
+
+  G.$('#restart').addEventListener('click', start);
+  G.$('#again').addEventListener('click', start);
+  start();
+})();
+</script>
+</body>
+</html>

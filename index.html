@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1020">
+  <title>ألعابي — موقع ألعاب عربي مجاني</title>
+  <meta name="description" content="مجموعة ألعاب عربية مجانية تعمل على الهاتف والكمبيوتر مباشرة من المتصفح.">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .hero-search{max-width:520px;margin:20px auto 0;display:flex;gap:8px}
+    .hero-search input{min-width:0;flex:1;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;outline:none}
+    .hero-search input:focus{border-color:var(--a2)}
+    .empty-search{display:none;text-align:center;color:var(--muted);padding:24px}
+    .gcard[hidden]{display:none}
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="logo" href="index.html"><span class="badge">🎮</span><span>ألعاب<span class="g">ي</span></span></a>
+      <nav class="header-nav">
+        <a href="#classic">كلاسيك</a><a href="#brain">ذكاء</a><a href="#speed">سرعة</a><a href="#words">كلمات</a><a href="#cards">ورق</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <h1>العب على طول، <em>من غير تحميل</em></h1>
+      <p>مجموعة ألعاب بالعربي تشتغل على الموبايل والكمبيوتر. اختار لعبة وابدأ.</p>
+      <div class="chips">
+        <span class="chip">🎯 14 لعبة متاحة</span>
+        <span class="chip">📱 مناسبة للموبايل</span>
+        <span class="chip">⚡ بدون تثبيت</span>
+      </div>
+      <div class="hero-search">
+        <input id="gameSearch" type="search" placeholder="ابحث عن لعبة..." aria-label="ابحث عن لعبة">
+      </div>
+    </section>
+    <section class="section" id="classic">
+      <div class="section-head"><span class="dot"></span><h2>كلاسيك</h2><span class="count">2 ألعاب</span></div>
+      <div class="grid">
+        <a class="gcard" href="games/tictactoe.html">
+          <span class="ico">❌</span><h3>إكس أو</h3>
+          <p>العب ضد الكمبيوتر وحاول تكوين ثلاثة رموز في صف واحد.</p><span class="tag">ضد الكمبيوتر</span>
+        </a>
+        <a class="gcard" href="games/connect4.html">
+          <span class="ico">🔴</span><h3>كونكت فور</h3>
+          <p>كوّن أربعة أقراص متتالية قبل الكمبيوتر.</p><span class="tag">ضد الكمبيوتر</span>
+        </a>
+      </div>
+    </section>
+    <section class="section" id="brain">
+      <div class="section-head"><span class="dot"></span><h2>ذكاء</h2><span class="count">5 ألعاب</span></div>
+      <div class="grid">
+        <a class="gcard" href="games/2048.html">
+          <span class="ico">🔢</span><h3>2048</h3>
+          <p>اجمع الأرقام المتساوية حتى تصل إلى 2048.</p><span class="tag">أرقام</span>
+        </a>
+        <a class="gcard" href="games/sudoku.html">
+          <span class="ico">🧩</span><h3>سودوكو</h3>
+          <p>املأ الشبكة بالأرقام دون تكرار.</p><span class="tag">منطق</span>
+        </a>
+        <a class="gcard" href="games/minesweeper.html">
+          <span class="ico">💣</span><h3>كانسة الألغام</h3>
+          <p>افتح الخانات الآمنة وتجنب الألغام.</p><span class="tag">تفكير</span>
+        </a>
+        <a class="gcard" href="games/sliding.html">
+          <span class="ico">🔀</span><h3>بازل تحريك</h3>
+          <p>رتّب المربعات بالترتيب الصحيح.</p><span class="tag">ترتيب</span>
+        </a>
+        <a class="gcard" href="games/simon.html">
+          <span class="ico">🎵</span><h3>تذكّر التسلسل</h3>
+          <p>احفظ تسلسل الألوان وكرره.</p><span class="tag">ذاكرة</span>
+        </a>
+      </div>
+    </section>
+    <section class="section" id="speed">
+      <div class="section-head"><span class="dot"></span><h2>سرعة</h2><span class="count">3 ألعاب</span></div>
+      <div class="grid">
+        <a class="gcard" href="games/whackamole.html">
+          <span class="ico">🐹</span><h3>اضرب الخلد</h3>
+          <p>اختبر سرعة استجابتك.</p><span class="tag">رد فعل</span>
+        </a>
+        <a class="gcard" href="games/breakout.html">
+          <span class="ico">🧱</span><h3>بريك أوت</h3>
+          <p>حرّك المضرب وكسّر الطوب بالكرة.</p><span class="tag">أركيد</span>
+        </a>
+        <a class="gcard" href="games/reaction.html">
+          <span class="ico">⚡</span><h3>اختبار السرعة</h3>
+          <p>اختبر سرعة رد فعلك.</p><span class="tag">رد فعل</span>
+        </a>
+      </div>
+    </section>
+    <section class="section" id="words">
+      <div class="section-head"><span class="dot"></span><h2>كلمات</h2><span class="count">2 ألعاب</span></div>
+      <div class="grid">
+        <a class="gcard" href="games/hangman.html">
+          <span class="ico">🔤</span><h3>المشنوق</h3>
+          <p>خمّن الكلمة العربية حرفًا بحرف.</p><span class="tag">كلمات</span>
+        </a>
+        <a class="gcard" href="games/quiz.html">
+          <span class="ico">❓</span><h3>كويز عربي</h3>
+          <p>اختبر معلوماتك بأسئلة عامة بالعربية.</p><span class="tag">معلومات</span>
+        </a>
+      </div>
+    </section>
+    <section class="section" id="cards">
+      <div class="section-head"><span class="dot"></span><h2>ورق</h2><span class="count">2 ألعاب</span></div>
+      <div class="grid">
+        <a class="gcard" href="games/solitaire.html">
+          <span class="ico">♠️</span><h3>سوليتير</h3>
+          <p>رتّب أوراق اللعب على الأساسات.</p><span class="tag">كوتشينة</span>
+        </a>
+        <a class="gcard" href="games/speed.html">
+          <span class="ico">♣️</span><h3>سرعة</h3>
+          <p>تخلّص من أوراقك قبل الكمبيوتر.</p><span class="tag">ضد الكمبيوتر</span>
+        </a>
+      </div>
+    </section>
+    <p class="empty-search" id="emptySearch">مفيش لعبة مطابقة لبحثك.</p>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>ألعابي — موقع ألعاب عربي مجاني، كل الألعاب تشتغل داخل المتصفح.</p>
+      <p style="margin-top:6px;opacity:.7">استمتع باللعب 🎮</p>
+    </div>
+  </footer>
+  <script>
+    const searchInput = document.getElementById('gameSearch');
+    const cards = [...document.querySelectorAll('.gcard')];
+    const sections = [...document.querySelectorAll('.section')];
+    const empty = document.getElementById('emptySearch');
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLocaleLowerCase('ar');
+      let visible = 0;
+      cards.forEach(card => {
+        const match = card.textContent.toLocaleLowerCase('ar').includes(q);
+        card.hidden = !match;
+        if (match) visible++;
+      });
+      sections.forEach(section => {
+        section.hidden = ![...section.querySelectorAll('.gcard')].some(card => !card.hidden);
+      });
+      empty.style.display = visible ? 'none' : 'block';
+    });
+  </script>
+</body>
+</html>

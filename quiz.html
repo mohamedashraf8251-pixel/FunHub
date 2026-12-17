@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1020">
+<title>كويز عربي — ألعابي</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/games.css">
+<style>
+  .qbox{margin-top:14px}
+  .qbox .qnum{font-size:12.5px;color:var(--muted)}
+  .qbox h2{font-size:clamp(17px,4.2vw,21px);font-weight:800;line-height:1.6;margin:6px 0 14px}
+  .opts{display:grid;gap:9px}
+  .opt{text-align:right;font:inherit;font-size:14.5px;font-weight:600;padding:13px 15px;border-radius:12px;
+    background:var(--card2);border:1px solid var(--line);color:var(--txt);cursor:pointer;transition:background .12s,border-color .12s}
+  .opt:hover{border-color:#44538c}
+  .opt.right{background:#164a37;border-color:#34d399;color:#c9fbe4}
+  .opt.wrong{background:#4a1f2a;border-color:#f87171;color:#ffd6de}
+  .opt:disabled{cursor:default}
+  .progress{height:6px;border-radius:99px;background:#1b2138;overflow:hidden;margin-top:14px}
+  .progress > i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22d3ee,#7c5cff);transition:width .25s}
+</style>
+</head>
+<body>
+<header class="game-header">
+  <div class="wrap">
+    <a class="back" href="../index.html">→ الرئيسية</a>
+    <h1>كويز عربي</h1>
+    <span class="hint">10 أسئلة — اختار إجابة واحدة</span>
+  </div>
+</header>
+<main class="game-main">
+  <div class="panel">
+    <div class="row between">
+      <div class="stat">صح <b id="score">0</b></div>
+      <div class="stat">السؤال <b id="idx">1</b> / 10</div>
+      <button class="btn ghost sm" id="restart">من الأول</button>
+    </div>
+    <div class="progress"><i id="bar"></i></div>
+    <div class="qbox">
+      <div class="qnum" id="qnum">سؤال 1</div>
+      <h2 id="qtext">...</h2>
+      <div class="opts" id="opts"></div>
+    </div>
+    <p class="msg" id="msg"></p>
+  </div>
+</main>
+<div class="overlay" id="overlay">
+  <div class="dialog">
+    <div class="big" id="ovIcon">🏆</div>
+    <h2 id="ovTitle">خلصت الكويز</h2>
+    <p id="ovText"></p>
+    <div class="row"><button class="btn" id="again">العب تاني</button></div>
+  </div>
+</div>
+<script src="../js/util.js"></script>
+<script>
+(function(){
+  const Q = [
+    { q: 'إيه أطول نهر في العالم؟', o: ['نهر النيل', 'نهر الأمازون', 'نهر المسيسيبي', 'نهر الدانوب'], a: 0 },
+    { q: 'كام محافظة في مصر؟', o: ['22', '25', '27', '30'], a: 2 },
+    { q: 'مين كتب رواية «أولاد حارتنا»؟', o: ['طه حسين', 'نجيب محفوظ', 'يوسف إدريس', 'توفيق الحكيم'], a: 1 },
+    { q: 'إيه أكبر كوكب في المجموعة الشمسية؟', o: ['زحل', 'المشتري', 'نبتون', 'الأرض'], a: 1 },
+    { q: 'الهرم الأكبر في الجيزة اتبنى في عهد مين؟', o: ['رمسيس الثاني', 'خوفو', 'توت عنخ آمون', 'أخناتون'], a: 1 },
+    { q: 'إيه عاصمة اليابان؟', o: ['أوساكا', 'كيوتو', 'طوكيو', 'سيول'], a: 2 },
+    { q: 'كام لاعب في فريق كرة القدم داخل الملعب؟', o: ['10', '11', '12', '9'], a: 1 },
+    { q: 'إيه العنصر الكيميائي اللي رمزه O؟', o: ['ذهب', 'أكسجين', 'حديد', 'هيدروجين'], a: 1 },
+    { q: 'مين بنى السد العالي؟', o: ['في أسوان', 'في الجيزة', 'في الإسكندرية', 'في المنيا'], a: 0 },
+    { q: 'إيه أسرع حيوان بري في العالم؟', o: ['الأسد', 'الفهد (الشيتا)', 'الحصان', 'الغزال'], a: 1 },
+    { q: 'الكلمة العربية اللي معناها «الكتاب» باليوناني القديم؟', o: ['بيبلوس', 'أطلس', 'لوجوس', 'ميثوس'], a: 0 },
+    { q: 'في أي قارة تقع مصر؟', o: ['آسيا', 'أفريقيا', 'أوروبا', 'أستراليا'], a: 1 }
+  ];
+  const TOTAL = 10;
+  const optsEl = G.$('#opts'), qEl = G.$('#qtext'), numEl = G.$('#qnum'), msgEl = G.$('#msg');
+  const scoreEl = G.$('#score'), idxEl = G.$('#idx'), barEl = G.$('#bar'), overlay = G.$('#overlay');
+  let pool, i, score, locked;
+
+  const state = { get i(){ return i; }, get score(){ return score; }, get locked(){ return locked; },
+                  get current(){ return pool && pool[i]; } };
+  window.gameState = state;
+
+  function start(){
+    pool = G.shuffle(Q).slice(0, TOTAL);
+    i = 0; score = 0; locked = false;
+    overlay.classList.remove('show');
+    scoreEl.textContent = '0'; idxEl.textContent = '1'; barEl.style.width = '0%';
+    msgEl.textContent = ''; msgEl.className = 'msg';
+    render();
+  }
+  function render(){
+    const q = pool[i];
+    numEl.textContent = 'سؤال ' + (i + 1);
+    qEl.textContent = q.q;
+    optsEl.innerHTML = '';
+    q.options = null;
+    q.o.forEach((text, k) => {
+      const b = document.createElement('button');
+      b.className = 'opt'; b.type = 'button'; b.dataset.k = k;
+      b.textContent = text;
+      b.addEventListener('click', () => answer(k, b));
+      optsEl.appendChild(b);
+    });
+    locked = false;
+  }
+  function answer(k, btn){
+    if (locked) return;
+    locked = true;
+    const q = pool[i];
+    const btns = Array.prototype.slice.call(optsEl.children);
+    btns.forEach((b, idx) => { b.disabled = true; if (idx === q.a) b.classList.add('right'); });
+    if (k === q.a){
+      score++; scoreEl.textContent = score;
+      msgEl.textContent = 'صح ✅'; msgEl.className = 'msg ok';
+    } else {
+      btn.classList.add('wrong');
+      msgEl.textContent = 'غلط — الصح: ' + q.o[q.a]; msgEl.className = 'msg bad';
+    }
+    setTimeout(() => {
+      i++;
+      if (i >= pool.length) return end();
+      idxEl.textContent = i + 1;
+      barEl.style.width = ((i / pool.length) * 100) + '%';
+      render();
+    }, 950);
+  }
+  function end(){
+    barEl.style.width = '100%';
+    const isBest = G.best('quiz.best', score);
+    G.$('#ovIcon').textContent = score >= 8 ? '🏆' : score >= 5 ? '👏' : '📚';
+    G.$('#ovTitle').textContent = 'نتيجتك ' + score + ' من ' + pool.length;
+    G.$('#ovText').textContent = score >= 8 ? 'ممتاز! معلوماتك حلوة.' :
+      score >= 5 ? 'كويس، تقدر تعمل أحسن.' : 'محتاج تراجع شوية، جرّب تاني.';
+    msgEl.textContent = isBest ? 'أحسن نتيجة ليك!' : ''; msgEl.className = 'msg ok';
+    overlay.classList.add('show');
+  }
+  G.$('#restart').addEventListener('click', start);
+  G.$('#again').addEventListener('click', start);
+  start();
+})();
+</script>
+</body>
+</html>

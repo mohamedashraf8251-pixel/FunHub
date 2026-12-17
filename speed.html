@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1020">
+<title>سرعة — ألعابي</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/games.css">
+<link rel="stylesheet" href="../css/cards.css">
+<style>
+  .felt{background:radial-gradient(ellipse at 50% 0%,#17352c,#0f1c1a);border:1px solid #234a3d;border-radius:16px;padding:14px;margin-top:12px}
+  .center{display:flex;gap:16px;justify-content:center;align-items:center;min-height:calc(52px*1.45)}
+  .center .pile-slot{width:60px;display:grid;place-items:center}
+  .center .card{--cw:58px}
+  .hand-area{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;min-height:calc(46px*1.45);margin-top:6px}
+  .hand-area .card{cursor:pointer;transition:transform .12s ease}
+  .hand-area .card.ok{outline:2px solid #34d399;outline-offset:1px}
+  .hand-area .card:hover{transform:translateY(-8px)}
+  .hand-area .card.dis{opacity:.45;cursor:default}
+  .lbl{font-size:12px;color:var(--muted);text-align:center;margin:10px 0 4px}
+  .backrow{display:flex;gap:4px;justify-content:center;min-height:40px}
+  .backrow .card{--cw:30px}
+</style>
+</head>
+<body>
+<header class="game-header">
+  <div class="wrap">
+    <a class="back" href="../index.html">→ الرئيسية</a>
+    <h1>سرعة</h1>
+    <span class="hint">حط كارت أعلى أو أقل من كارت النص بواحد</span>
+  </div>
+</header>
+<main class="game-main">
+  <div class="panel">
+    <div class="row between">
+      <div class="stat">فاضل عندك <b id="pLeft">21</b></div>
+      <div class="stat">عند الكمبيوتر <b id="aLeft">21</b></div>
+      <div class="stat">كروت الاحتياطي <b id="res">8</b></div>
+      <button class="btn ghost sm" id="pass">دور الخصم</button>
+      <button class="btn ghost sm" id="restart">لعبة جديدة</button>
+    </div>
+    <div class="felt">
+      <div class="lbl">كروت الكمبيوتر (<span id="aHand">5</span>)</div>
+      <div class="backrow" id="aBack"></div>
+      <div class="lbl">النص — الكروت اللي بتلعب عليها</div>
+      <div class="center" id="center"></div>
+      <div class="lbl">كروتك — دوس على كارت</div>
+      <div class="hand-area" id="hand"></div>
+    </div>
+    <p class="msg" id="msg">دورك — العب كارت (2 كروت في الدور)</p>
+    <p class="help">الكارت لازم يكون أعلى أو أقل من كارت النص بواحد (A بيلف مع K). أول واحد يخلص كروته يكسب. لو الاتنين اتزنقوا بنقلب كروت جديدة في النص.</p>
+  </div>
+</main>
+<div class="overlay" id="overlay">
+  <div class="dialog">
+    <div class="big" id="ovIcon">🏆</div>
+    <h2 id="ovTitle">خلصت!</h2>
+    <p id="ovText"></p>
+    <div class="row"><button class="btn" id="again">العب تاني</button></div>
+  </div>
+</div>
+<script src="../js/util.js"></script>
+<script src="../js/cards.js"></script>
+<script>
+(function(){
+  const centerEl = G.$('#center'), handEl = G.$('#hand'), aBackEl = G.$('#aBack');
+  const msgEl = G.$('#msg'), overlay = G.$('#overlay');
+  const HAND = 5, PILE = 16, MAX_PLAYS = 2;
+  let P, A, center, reserve, turn, plays, over, busy;
+
+  const state = { get P(){ return P; }, get A(){ return A; }, get center(){ return center; },
+                  get reserve(){ return reserve; }, get turn(){ return turn; },
+                  get over(){ return over; }, get plays(){ return plays; } };
+  window.gameState = state;
+
+  function start(){
+    const deck = G.shuffle(CARD.deck());
+    P = { pile: deck.splice(0, PILE), hand: [] };
+    A = { pile: deck.splice(0, PILE), hand: [] };
+    for (let i = 0; i < HAND; i++){ P.hand.push(P.pile.pop()); A.hand.push(A.pile.pop()); }
+    center = [[deck.pop()], [deck.pop()]];
+    reserve = deck;
+    turn = 'p'; plays = 0; over = false; busy = false;
+    overlay.classList.remove('show');
+    msgEl.textContent = 'دورك — العب كارت (2 كروت في الدور)'; msgEl.className = 'msg';
+    render();
+  }
+  function adjacent(a, b){
+    const d = Math.abs(a.r - b.r);
+    return d === 1 || d === 12; // A بيلف مع K
+  }
+  function validPile(card){
+    for (let i = 0; i < 2; i++){
+      const top = center[i][center[i].length - 1];
+      if (adjacent(card, top)) return i;
+    }
+    return -1;
+  }
+  function anyValid(pl){ return pl.hand.some(c => validPile(c) >= 0); }
+  function refill(who){
+    while (who.hand.length < HAND && who.pile.length) who.hand.push(who.pile.pop());
+  }
+  function left(who){ return who.hand.length + who.pile.length; }
+  function render(){
+    centerEl.innerHTML = '';
+    center.forEach((pile) => {
+      const slot = document.createElement('div');
+      slot.className = 'pile-slot';
+      slot.appendChild(CARD.el(pile[pile.length - 1]));
+      centerEl.appendChild(slot);
+    });
+    handEl.innerHTML = '';
+    P.hand.forEach((c, i) => {
+      const ok = turn === 'p' && !over && validPile(c) >= 0;
+      const el = CARD.el(c, { cls: ok ? 'ok' : '' });
+      if (!ok) el.classList.add('dis');
+      el.addEventListener('click', () => playCard(i));
+      handEl.appendChild(el);
+    });
+    aBackEl.innerHTML = '';
+    A.hand.forEach(() => aBackEl.appendChild(CARD.el(null, { back: true })));
+    G.$('#aHand').textContent = A.hand.length;
+    G.$('#pLeft').textContent = left(P);
+    G.$('#aLeft').textContent = left(A);
+    G.$('#res').textContent = reserve.length;
+    const canPass = turn === 'p' && !over && !busy;
+    G.$('#pass').disabled = !canPass;
+    G.$('#pass').style.opacity = canPass ? 1 : .45;
+  }
+  function playCard(i){
+    if (over || turn !== 'p' || busy) return;
+    const card = P.hand[i];
+    const p = validPile(card);
+    if (p < 0){ msgEl.textContent = 'الكارت ده مش أعلى أو أقل بواحد من كارت النص'; msgEl.className = 'msg warn'; return; }
+    P.hand.splice(i, 1);
+    center[p].push(card);
+    refill(P);
+    plays++;
+    render();
+    if (checkEnd()) return;
+    if (plays >= MAX_PLAYS) return endTurn();
+    msgEl.textContent = 'تمام ✅ — كارت كمان أو دوس «دور الخصم»'; msgEl.className = 'msg ok';
+  }
+  function endTurn(){
+    if (over) return;
+    turn = 'a'; plays = 0; busy = true; render();
+    msgEl.textContent = 'الكمبيوتر بيلعب...'; msgEl.className = 'msg';
+    setTimeout(aiTurn, 550);
+  }
+  function aiTurn(){
+    if (over) return;
+    let n = 0;
+    const step = () => {
+      if (over) return;
+      let idx = -1;
+      for (let i = 0; i < A.hand.length; i++){ if (validPile(A.hand[i]) >= 0){ idx = i; break; } }
+      if (idx < 0 || n >= MAX_PLAYS){
+        busy = false;
+        if (idx < 0 && !anyValid(P) && plays === 0) return stuck();
+        turn = 'p'; plays = 0; render();
+        msgEl.textContent = 'دورك'; msgEl.className = 'msg';
+        return;
+      }
+      const card = A.hand.splice(idx, 1)[0];
+      center[validPile(card)].push(card);
+      refill(A); n++; render();
+      if (checkEnd()) return;
+      setTimeout(step, 420);
+    };
+    step();
+  }
+  // الاتنين اتزنقوا: نقلب كروت جديدة من الاحتياطي
+  function stuck(){
+    if (reserve.length >= 2){
+      center[0].push(reserve.pop());
+      center[1].push(reserve.pop());
+      turn = 'p'; plays = 0; busy = false; render();
+      msgEl.textContent = 'الاتنين اتزنقوا — قلبت كروت جديدة في النص'; msgEl.className = 'msg warn';
+      return;
+    }
+    endByCount();
+  }
+  function endByCount(){
+    const p = left(P), a = left(A);
+    if (p < a) finish('p', 'الاحتياطي خلص والاتنين اتزنقوا — إنت أقرب للفوز');
+    else if (a < p) finish('a', 'الاحتياطي خلص والاتنين اتزنقوا — الكمبيوتر أقرب');
+    else finish('d', 'الاحتياطي خلص والاتنين متعادلين');
+  }
+  function checkEnd(){
+    if (left(P) === 0){ finish('p'); return true; }
+    if (left(A) === 0){ finish('a'); return true; }
+    return false;
+  }
+  function finish(who, note){
+    over = true; busy = false; render();
+    if (who === 'p'){
+      G.$('#ovIcon').textContent = '🏆'; G.$('#ovTitle').textContent = 'كسبت!';
+      G.$('#ovText').textContent = (note || 'خلّصت كروتك قبل الكمبيوتر') + ' 🎉';
+      msgEl.textContent = 'كسبت! 🏆'; msgEl.className = 'msg ok';
+    } else if (who === 'a'){
+      G.$('#ovIcon').textContent = '😅'; G.$('#ovTitle').textContent = 'الكمبيوتر كسب';
+      G.$('#ovText').textContent = (note || 'فاضل عندك ' + left(P) + ' كارت');
+      msgEl.textContent = 'الكمبيوتر كسب'; msgEl.className = 'msg bad';
+    } else {
+      G.$('#ovIcon').textContent = '🤝'; G.$('#ovTitle').textContent = 'تعادل';
+      G.$('#ovText').textContent = note || 'الاتنين خلصوا في نفس الوقت';
+      msgEl.textContent = 'تعادل'; msgEl.className = 'msg warn';
+    }
+    overlay.classList.add('show');
+  }
+  G.$('#pass').addEventListener('click', () => { if (turn === 'p' && !over && !busy) endTurn(); });
+  G.$('#restart').addEventListener('click', start);
+  G.$('#again').addEventListener('click', start);
+  start();
+})();
+</script>
+</body>
+</html>
